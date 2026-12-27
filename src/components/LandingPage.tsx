@@ -21,6 +21,7 @@ import {
   inspectHtmlStats,
   type PasteStats,
 } from '../lib/importHelpers';
+import { DonateButton } from './DonateButton';
 
 export type DirectFormat = 'pdf' | 'md' | 'html';
 
@@ -203,8 +204,8 @@ export function LandingPage({ onDirectExport, onEditAndExport }: LandingPageProp
             <FileText className="h-4.5 w-4.5" />
           </div>
           <div className="leading-tight">
-            <span className="block text-base font-bold tracking-tight text-[#1E293B]">Ai Chat Expoter</span>
-            <span className="block text-[11px] font-medium text-[#64748B]">by FerryPot Studio</span>
+            <span className="block text-base font-bold tracking-tight text-[#1E293B]">ChatFolio</span>
+            <span className="block text-[11px] font-medium text-[#64748B]">AI Chat Exporter by FerryPot Studio</span>
           </div>
         </div>
 
@@ -243,6 +244,8 @@ export function LandingPage({ onDirectExport, onEditAndExport }: LandingPageProp
             />
             <span>FerryPot Studio</span>
           </a>
+
+          <DonateButton />
         </div>
       </header>
 

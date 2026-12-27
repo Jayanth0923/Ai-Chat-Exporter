@@ -1,4 +1,4 @@
-# Ai Chat Expoter
+# ChatFolio — AI Chat Exporter
 
 A privacy-first web app for turning **ChatGPT** conversations into clean, properly formatted **PDF**, **Markdown (`.md`)**, and **Standalone HTML (`.html`)** files.
 

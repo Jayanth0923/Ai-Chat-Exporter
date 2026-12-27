@@ -87,7 +87,7 @@ export default function App() {
 
   useEffect(() => {
     const clean = view === 'editor' ? conversation.title.trim() : '';
-    document.title = clean ? `${clean} — Ai Chat Expoter` : 'Ai Chat Expoter';
+    document.title = clean ? `${clean} — ChatFolio` : 'ChatFolio — AI Chat Exporter';
   }, [view, conversation.title]);
 
   const showToast = (msg: string) => {
@@ -360,7 +360,7 @@ export default function App() {
               <FileText className="h-4 w-4" />
             </div>
             <span className="hidden text-sm font-bold tracking-tight text-[#1E293B] sm:block">
-              Ai Chat Expoter
+              ChatFolio
             </span>
           </div>
 
