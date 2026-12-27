@@ -44,6 +44,21 @@ export function ImportModal({
 
   if (!isOpen) return null;
 
+  const handlePasteUrlFromClipboard = async () => {
+    setError(null);
+    setSuggestPasteFallback(false);
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        setError('Clipboard is empty. Copy a ChatGPT share link first.');
+        return;
+      }
+      setShareUrl(text.trim());
+    } catch {
+      setError('Clipboard access was blocked by the browser. Press Ctrl+V inside the link box instead.');
+    }
+  };
+
   const resetPaste = () => {
     setPastedText('');
     setCapturedHtml('');
@@ -246,8 +261,32 @@ export function ImportModal({
                   }}
                   placeholder="https://chatgpt.com/share/..."
                   autoFocus
-                  className="w-full rounded-lg border border-[#CBD5E1] bg-[#F7F8FA] py-3 pl-10 pr-4 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-[#2563EB]/20"
+                  className="w-full rounded-lg border border-[#CBD5E1] bg-[#F7F8FA] py-3 pl-10 pr-20 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-[#2563EB]/20"
                 />
+                {shareUrl.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShareUrl('');
+                      setError(null);
+                      setSuggestPasteFallback(false);
+                    }}
+                    aria-label="Clear link"
+                    title="Clear link"
+                    className="absolute right-2.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#64748B] transition hover:bg-[#E2E8F0]/70 hover:text-[#1E293B]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handlePasteUrlFromClipboard()}
+                    className="absolute right-2 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E293B] transition hover:border-[#2563EB] hover:text-[#2563EB]"
+                  >
+                    <ClipboardPaste className="h-3.5 w-3.5" />
+                    <span>Paste</span>
+                  </button>
+                )}
               </div>
               <p className="text-[11px] text-[#64748B]">
                 Supports chatgpt.com/share/... and chat.openai.com/share/...

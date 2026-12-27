@@ -6,11 +6,11 @@ import {
   FileCode2,
   FileDown,
   FileText,
-  Globe,
   Link2,
   Loader2,
   SlidersHorizontal,
   Upload,
+  X,
 } from 'lucide-react';
 import type { ChatConversation } from '../types';
 import {
@@ -75,6 +75,21 @@ export function LandingPage({ onDirectExport, onEditAndExport }: LandingPageProp
 
   const activeTabIndex = SOURCE_TABS.findIndex((t) => t.id === tab);
   const activeFormatIndex = FORMAT_OPTIONS.findIndex((f) => f.id === format);
+
+  const handlePasteUrlFromClipboard = async () => {
+    setError(null);
+    setSuggestPasteFallback(false);
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        setError('Clipboard is empty. Copy a ChatGPT share link first.');
+        return;
+      }
+      setShareUrl(text.trim());
+    } catch {
+      setError('Clipboard access was blocked by the browser. Press Ctrl+V inside the link box instead.');
+    }
+  };
 
   const resetPaste = () => {
     setPastedText('');
@@ -221,7 +236,11 @@ export function LandingPage({ onDirectExport, onEditAndExport }: LandingPageProp
             aria-label="Visit FerryPot Studio"
             className="inline-flex items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#1E293B] shadow-2xs transition hover:border-[#1E293B] hover:bg-[#F7F8FA]"
           >
-            <Globe className="h-4 w-4 shrink-0 text-[#64748B]" />
+            <img
+              src="/ferrypot-icon.png"
+              alt=""
+              className="h-4 w-4 shrink-0 rounded-sm object-contain"
+            />
             <span>FerryPot Studio</span>
           </a>
         </div>
@@ -302,8 +321,32 @@ export function LandingPage({ onDirectExport, onEditAndExport }: LandingPageProp
                         }}
                         placeholder="https://chatgpt.com/share/..."
                         autoFocus
-                        className="w-full rounded-xl border border-[#CBD5E1] bg-[#F7F8FA] py-3.5 pl-10 pr-4 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:bg-white focus:ring-3 focus:ring-[#2563EB]/15"
+                        className="w-full rounded-xl border border-[#CBD5E1] bg-[#F7F8FA] py-3.5 pl-10 pr-20 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:bg-white focus:ring-3 focus:ring-[#2563EB]/15"
                       />
+                      {shareUrl.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShareUrl('');
+                            setError(null);
+                            setSuggestPasteFallback(false);
+                          }}
+                          aria-label="Clear link"
+                          title="Clear link"
+                          className="absolute right-2.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#64748B] transition hover:bg-[#E2E8F0]/70 hover:text-[#1E293B]"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void handlePasteUrlFromClipboard()}
+                          className="absolute right-2 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E293B] transition hover:border-[#2563EB] hover:text-[#2563EB]"
+                        >
+                          <ClipboardPaste className="h-3.5 w-3.5" />
+                          <span>Paste</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
