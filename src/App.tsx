@@ -87,7 +87,9 @@ export default function App() {
 
   useEffect(() => {
     const clean = view === 'editor' ? conversation.title.trim() : '';
-    document.title = clean ? `${clean} — ChatFolio` : 'ChatFolio — AI Chat Exporter';
+    document.title = clean
+      ? `${clean} — AI Chat Exporter`
+      : 'AI Chat Exporter — Export ChatGPT to PDF, Markdown & HTML';
   }, [view, conversation.title]);
 
   const showToast = (msg: string) => {
@@ -115,10 +117,14 @@ export default function App() {
     }
 
     setExportingPdf(true);
-    showToast('Generating PDF file…');
+    showToast('Preparing PDF…');
     try {
-      const filename = await exportAndDownloadPdf(conv, DEFAULT_EXPORT_OPTIONS);
-      showToast(`Downloaded ${filename}`);
+      const res = await exportAndDownloadPdf(conv, DEFAULT_EXPORT_OPTIONS);
+      showToast(
+        res.mode === 'download'
+          ? `Downloaded ${res.filename}`
+          : 'Print dialog opened — choose "Save as PDF"'
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'PDF download failed.');
     } finally {
@@ -259,10 +265,14 @@ export default function App() {
       return;
     }
     setExportingPdf(true);
-    showToast('Generating PDF file…');
+    showToast('Preparing PDF…');
     try {
-      const filename = await exportAndDownloadPdf(conversation, options);
-      showToast(`Downloaded ${filename}`);
+      const res = await exportAndDownloadPdf(conversation, options);
+      showToast(
+        res.mode === 'download'
+          ? `Downloaded ${res.filename}`
+          : 'Print dialog opened — choose "Save as PDF"'
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'PDF download failed.');
     } finally {
@@ -342,9 +352,9 @@ export default function App() {
     <div className="flex h-screen flex-col overflow-hidden bg-[#F7F8FA] text-[#1E293B]">
       <style>{dynamicPageCss}</style>
 
-      {/* Top App Bar (60:30:10 — #F7F8FA/white, #1E293B, #2563EB) */}
-      <header className="cp-no-print z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-4 py-2.5">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      {/* Top App Bar (clean 2-row stack on mobile, single row on sm+) */}
+      <header className="cp-no-print z-20 flex shrink-0 flex-col gap-2 border-b border-[#E2E8F0] bg-white px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <button
             type="button"
             onClick={() => setView('landing')}
@@ -359,12 +369,12 @@ export default function App() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1E293B] text-white">
               <FileText className="h-4 w-4" />
             </div>
-            <span className="hidden text-sm font-bold tracking-tight text-[#1E293B] sm:block">
-              ChatFolio
+            <span className="hidden text-sm font-bold tracking-tight text-[#1E293B] md:block">
+              AI Chat Exporter
             </span>
           </div>
 
-          <div className="h-6 w-px bg-[#E2E8F0]" />
+          <div className="hidden h-6 w-px bg-[#E2E8F0] md:block" />
 
           <input
             type="text"
@@ -372,15 +382,29 @@ export default function App() {
             onChange={(e) => setConversation((prev) => ({ ...prev, title: e.target.value }))}
             aria-label="Conversation title"
             placeholder="Untitled conversation"
-            className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-semibold text-[#1E293B] outline-none transition hover:border-[#E2E8F0] hover:bg-[#F7F8FA] focus:border-[#2563EB] focus:bg-white"
+            className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-base font-semibold text-[#1E293B] outline-none transition hover:border-[#E2E8F0] hover:bg-[#F7F8FA] focus:border-[#2563EB] focus:bg-white sm:text-sm"
           />
+
+          <button
+            type="button"
+            onClick={() => setSettingsOpen((v) => !v)}
+            title={settingsOpen ? 'Hide settings' : 'Show settings'}
+            aria-label={settingsOpen ? 'Hide settings' : 'Show settings'}
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition sm:hidden ${
+              settingsOpen
+                ? 'border-[#1E293B] bg-[#1E293B] text-white'
+                : 'border-[#E2E8F0] bg-white text-[#1E293B] hover:bg-[#F7F8FA]'
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </button>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E293B] transition hover:bg-[#F7F8FA]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#1E293B] transition hover:bg-[#F7F8FA] sm:px-3"
           >
             <Upload className="h-3.5 w-3.5 text-[#64748B]" />
             <span>Import</span>
@@ -391,7 +415,7 @@ export default function App() {
             onClick={() => void handleCopyMarkdown()}
             title="Copy as Markdown"
             aria-label="Copy as Markdown"
-            className="inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F7F8FA] p-1.5 text-[#1E293B] transition hover:border-[#CBD5E1]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F7F8FA] text-[#1E293B] transition hover:border-[#CBD5E1]"
           >
             {copiedMd ? <Check className="h-4 w-4 text-[#2563EB]" /> : <ClipboardCopy className="h-4 w-4" />}
           </button>
@@ -400,30 +424,30 @@ export default function App() {
             type="button"
             onClick={handleExportMarkdown}
             title="Download Markdown (.md)"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F7F8FA] px-2.5 py-1.5 text-xs font-medium text-[#1E293B] transition hover:border-[#CBD5E1]"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F7F8FA] px-2.5 text-xs font-medium text-[#1E293B] transition hover:border-[#CBD5E1]"
           >
             <Download className="h-3.5 w-3.5 text-[#64748B]" />
-            <span className="hidden md:inline">.md</span>
+            <span>.md</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportHtml}
             title="Download standalone HTML (.html)"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F7F8FA] px-2.5 py-1.5 text-xs font-medium text-[#1E293B] transition hover:border-[#CBD5E1]"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F7F8FA] px-2.5 text-xs font-medium text-[#1E293B] transition hover:border-[#CBD5E1]"
           >
             <FileCode2 className="h-3.5 w-3.5 text-[#64748B]" />
-            <span className="hidden md:inline">.html</span>
+            <span>.html</span>
           </button>
 
           <button
             type="button"
             disabled={exportingPdf}
             onClick={() => void handleExportPdf()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1D4ED8] disabled:opacity-60"
+            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#2563EB] px-3 text-xs font-semibold text-white transition hover:bg-[#1D4ED8] disabled:opacity-60 sm:flex-none sm:px-3.5"
           >
             {exportingPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-            <span>{exportingPdf ? 'Downloading…' : 'Download PDF'}</span>
+            <span className="whitespace-nowrap">{exportingPdf ? 'Preparing…' : 'PDF'}</span>
           </button>
 
           <button
@@ -431,7 +455,7 @@ export default function App() {
             onClick={() => setSettingsOpen((v) => !v)}
             title={settingsOpen ? 'Hide settings' : 'Show settings'}
             aria-label={settingsOpen ? 'Hide settings' : 'Show settings'}
-            className={`ml-0.5 rounded-lg border p-1.5 transition ${
+            className={`ml-0.5 hidden h-8 w-8 items-center justify-center rounded-lg border transition sm:inline-flex ${
               settingsOpen
                 ? 'border-[#1E293B] bg-[#1E293B] text-white'
                 : 'border-[#E2E8F0] bg-white text-[#1E293B] hover:bg-[#F7F8FA]'
@@ -445,11 +469,11 @@ export default function App() {
       {/* Main Content */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Neutral Document Preview & Print Host */}
-        <main className="cp-print-host cp-scroll flex-1 overflow-y-auto px-4 py-7 sm:px-8">
+        <main className="cp-print-host cp-scroll flex-1 overflow-y-auto px-3 py-4 sm:px-8 sm:py-7">
           <div className={`mx-auto w-full ${sheetMaxWidth}`}>
             {/* Pure Neutral Printable Paper Sheet (NO app UI color palette) */}
             <div
-              className="cp-sheet rounded-lg border border-[#E2E8F0] px-8 py-10 sm:px-12 sm:py-12"
+              className="cp-sheet rounded-lg border border-[#E2E8F0] px-4 py-6 sm:px-12 sm:py-12"
               data-theme={options.theme}
               data-font={options.fontScale}
             >
@@ -545,7 +569,7 @@ export default function App() {
                 <footer className="cp-doc-footer mt-8 pt-3.5 text-[11px]">
                   <span className="truncate">{conversation.title}</span>
                   <span className="cp-doc-footer-brand">Developed by FerryPot Studio</span>
-                  <span className="text-right whitespace-nowrap">{formatDate(Date.now())}</span>
+                  <span className="whitespace-nowrap sm:text-right">{formatDate(Date.now())}</span>
                 </footer>
               )}
             </div>
@@ -559,7 +583,7 @@ export default function App() {
               className="cp-no-print fixed inset-0 z-20 bg-[#1E293B]/30 lg:hidden"
               onClick={() => setSettingsOpen(false)}
             />
-            <div className="cp-no-print fixed inset-y-0 right-0 z-30 w-76 max-w-full shadow-xl lg:static lg:shadow-none">
+            <div className="cp-no-print fixed inset-y-0 right-0 z-30 w-[min(320px,90vw)] shadow-xl lg:static lg:w-76 lg:shadow-none">
               <SettingsPanel
                 conversation={conversation}
                 options={options}

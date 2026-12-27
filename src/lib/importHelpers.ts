@@ -20,17 +20,28 @@ export class ImportError extends Error {
   }
 }
 
+const SHARE_API_BASE = (import.meta.env.VITE_SHARE_API_URL ?? '').trim().replace(/\/$/, '');
+
 export async function fetchShareConversation(rawUrl: string): Promise<ChatConversation> {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
     throw new ImportError('Paste a public ChatGPT share URL such as https://chatgpt.com/share/...');
   }
 
-  const resp = await fetch(`/api/fetch-share?url=${encodeURIComponent(trimmed)}`);
+  const endpoint = `${SHARE_API_BASE}/api/fetch-share?url=${encodeURIComponent(trimmed)}`;
+  let resp: Response;
+  try {
+    resp = await fetch(endpoint);
+  } catch {
+    throw new ImportError(
+      'Could not reach the share-link proxy right now. Use the Paste Chat tab instead.',
+      true
+    );
+  }
   const contentType = resp.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
     throw new ImportError(
-      'Local proxy (/api/fetch-share) is unavailable on this host. Use the Paste Chat tab instead.',
+      'Share-link proxy is not configured on this host. Use the Paste Chat tab instead.',
       true
     );
   }

@@ -151,10 +151,11 @@ export function DonateButton() {
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label="Donate via UPI"
-        className="inline-flex items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#1E293B] shadow-2xs transition hover:border-[#1E293B] hover:bg-[#F7F8FA]"
+        title="Donate"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#1E293B] shadow-2xs transition hover:border-[#1E293B] hover:bg-[#F7F8FA] sm:h-auto sm:w-auto sm:gap-2 sm:px-3.5 sm:py-2"
       >
         <Heart className="h-4 w-4 shrink-0 text-[#2563EB]" />
-        <span>Donate</span>
+        <span className="hidden sm:inline">Donate</span>
       </button>
 
       {open && (

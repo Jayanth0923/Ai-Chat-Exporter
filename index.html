@@ -3,7 +3,168 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ChatFolio — AI Chat Exporter</title>
+
+    <!-- Primary SEO -->
+    <title>AI Chat Exporter — Export ChatGPT to PDF, Markdown &amp; HTML</title>
+    <meta
+      name="description"
+      content="Export ChatGPT conversations to clean PDF, Markdown (.md), and standalone offline HTML (.html). Preserves code blocks, tables, images, and LaTeX math. Free and privacy-first by FerryPot Studio."
+    />
+    <meta
+      name="keywords"
+      content="AI Chat Exporter, ChatGPT to PDF, export ChatGPT conversation, ChatGPT to Markdown, ChatGPT to HTML, save ChatGPT chat as PDF, ChatGPT conversations.json exporter, FerryPot Studio"
+    />
+    <meta name="author" content="FerryPot Studio" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta name="theme-color" content="#2563EB" />
+    <link rel="canonical" href="https://aichatexporter.ferrypot.in/" />
+    <link rel="icon" type="image/png" href="/ferrypot-icon.png" />
+    <link rel="apple-touch-icon" href="/ferrypot-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AI Chat Exporter" />
+    <meta property="og:title" content="AI Chat Exporter — Export ChatGPT to PDF, Markdown &amp; HTML" />
+    <meta
+      property="og:description"
+      content="Turn ChatGPT threads into clean PDF, Markdown, or standalone HTML documents with accurate code blocks, tables, images, and LaTeX math."
+    />
+    <meta property="og:url" content="https://aichatexporter.ferrypot.in/" />
+    <meta property="og:image" content="https://aichatexporter.ferrypot.in/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="AI Chat Exporter by FerryPot Studio"
+    />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="AI Chat Exporter — Export ChatGPT to PDF, Markdown &amp; HTML" />
+    <meta
+      name="twitter:description"
+      content="Export ChatGPT conversations to clean PDF, Markdown, or offline HTML. Local, fast, and privacy-first."
+    />
+    <meta name="twitter:image" content="https://aichatexporter.ferrypot.in/og-image.png" />
+
+    <!-- Structured Data (SEO + AEO) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://ferrypot.in/#organization",
+            "name": "FerryPot Studio",
+            "url": "https://ferrypot.in",
+            "logo": "https://aichatexporter.ferrypot.in/ferrypot-icon.png",
+            "sameAs": ["https://github.com/Jayanth0923/Ai-Chat-Expoter"]
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://aichatexporter.ferrypot.in/#app",
+            "name": "AI Chat Exporter",
+            "url": "https://aichatexporter.ferrypot.in/",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript. Works in Chrome, Edge, Safari, and Firefox.",
+            "description": "Free, privacy-first web app to export ChatGPT conversations to clean PDF, Markdown (.md), and standalone offline HTML (.html) files while preserving code blocks, tables, images, and LaTeX math.",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "featureList": [
+              "Export ChatGPT conversations to clean neutral PDF",
+              "Export to GitHub-Flavored Markdown (.md) with optional YAML frontmatter",
+              "Export to standalone offline HTML (.html) with native MathML",
+              "Paste rich HTML directly from ChatGPT preserving code languages and LaTeX",
+              "Upload official ChatGPT .zip and conversations.json archives with image extraction",
+              "Edit messages inline, reorder turns, and choose which messages to include",
+              "Runs locally in the browser without storing conversations"
+            ],
+            "creator": {
+              "@id": "https://ferrypot.in/#organization"
+            },
+            "sameAs": ["https://github.com/Jayanth0923/Ai-Chat-Expoter"]
+          },
+          {
+            "@type": "HowTo",
+            "name": "How to export a ChatGPT conversation to PDF, Markdown, or HTML",
+            "description": "Use AI Chat Exporter to convert any ChatGPT conversation into a clean, properly formatted document.",
+            "step": [
+              {
+                "@type": "HowToStep",
+                "name": "Bring your ChatGPT conversation",
+                "text": "Paste your copied ChatGPT chat directly (Ctrl+C, Ctrl+V), upload an official .zip / conversations.json / .html / .md file, or paste a public share link when running locally."
+              },
+              {
+                "@type": "HowToStep",
+                "name": "Choose your output format",
+                "text": "Select PDF, Markdown (.md), or HTML (.html) as your output format."
+              },
+              {
+                "@type": "HowToStep",
+                "name": "Download or customize before exporting",
+                "text": "Click Download to export directly, or choose Edit and Export to edit messages, reorder turns, toggle headers/timestamps/TOC, and export."
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How do I export a ChatGPT conversation to PDF without breaking formatting?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Copy the conversation from ChatGPT and paste it into AI Chat Exporter (or upload your ChatGPT .zip or conversations.json export), select PDF, and click Download PDF. It preserves code blocks, tables, lists, images, and LaTeX math equations without clipping or duplicating text."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I export ChatGPT conversations to Markdown or standalone HTML?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. AI Chat Exporter exports clean GitHub-Flavored Markdown (.md) with optional YAML frontmatter and switchable $ or \\( \\) math delimiters, as well as self-contained offline HTML (.html) files with code copy buttons and MathML equations."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does AI Chat Exporter upload or store my ChatGPT conversations?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Parsing, editing, Markdown export, and HTML export run locally in your browser. No account is required and your conversations are never stored on a remote server."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Which file formats can I upload to AI Chat Exporter?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "AI Chat Exporter supports official ChatGPT .zip archives (including embedded images), conversations.json files (automatically following the active conversation branch), saved .html pages, Markdown (.md), and plain text (.txt) files."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does AI Chat Exporter fix duplicated LaTeX math from ChatGPT?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "When you paste rich HTML from ChatGPT, AI Chat Exporter extracts the exact original TeX source from KaTeX annotation tags rather than scraping visual text spans, preventing garbled duplicated formulas in PDF, Markdown, and HTML exports."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -13,6 +174,19 @@
   </head>
   <body class="bg-[#F7F8FA] text-[#1E293B] antialiased selection:bg-[#2563EB]/20 selection:text-[#1E293B]">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:720px;margin:40px auto;padding:0 20px;font-family:Inter,Arial,sans-serif;color:#1E293B;line-height:1.6">
+        <h1>AI Chat Exporter</h1>
+        <p>Export ChatGPT conversations to clean PDF, Markdown (.md), and standalone offline HTML (.html) files while preserving code blocks, tables, images, and LaTeX math. Built by FerryPot Studio.</p>
+        <h2>How it works</h2>
+        <ol>
+          <li>Paste a copied ChatGPT chat or upload a .zip, conversations.json, .html, .md, or .txt file.</li>
+          <li>Choose PDF, Markdown, or HTML.</li>
+          <li>Download directly or open the editor to customize before exporting.</li>
+        </ol>
+        <p>Source code (MIT License): <a href="https://github.com/Jayanth0923/Ai-Chat-Expoter">github.com/Jayanth0923/Ai-Chat-Expoter</a></p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

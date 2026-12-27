@@ -1,0 +1,16 @@
+{
+  "name": "AI Chat Exporter",
+  "short_name": "AI Chat Exporter",
+  "description": "Export ChatGPT conversations to clean PDF, Markdown, and standalone HTML files locally in your browser.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F8FA",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "/ferrypot-icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

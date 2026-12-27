@@ -436,6 +436,14 @@
   white-space: nowrap;
 }
 
+@media (max-width: 639px) {
+  .cp-doc-footer {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    text-align: center;
+  }
+}
+
 /* ---------- Strict Neutral Print-to-PDF Stylesheet ---------- */
 @media print {
   html,

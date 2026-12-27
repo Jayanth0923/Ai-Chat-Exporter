@@ -1,0 +1,27 @@
+# AI Chat Exporter
+
+> Free, privacy-first web application by FerryPot Studio for exporting ChatGPT conversations into clean, properly formatted PDF, Markdown (.md), and standalone offline HTML (.html) files.
+
+- Website: https://aichatexporter.ferrypot.in/
+- Source code (MIT License): https://github.com/Jayanth0923/Ai-Chat-Expoter
+- Developer: FerryPot Studio (https://ferrypot.in)
+
+## What AI Chat Exporter Does
+AI Chat Exporter converts ChatGPT conversations into structured, readable documents while preserving formatting that browser extensions commonly break:
+- Syntax-highlighted code blocks with language headers and wrapped print lines
+- GitHub-Flavored Markdown (GFM) tables, nested lists, blockquotes, and inline images
+- LaTeX math equations without duplicated text (KaTeX in editor; offline MathML in exports)
+- Proper Unicode script shaping (including Telugu and other non-Latin scripts)
+
+## Input Methods
+1. **Paste Chat (works everywhere, including hosted web):** Copy a ChatGPT conversation directly (`Ctrl+C`, `Ctrl+V`) to capture rich HTML formatting including code languages, tables, images, and LaTeX source.
+2. **Upload File (works everywhere, including hosted web):** Upload official ChatGPT `.zip` exports (with embedded images), `conversations.json` archives (with active-branch traversal and searchable picker), saved `.html` pages, `.md`, or `.txt` files.
+3. **Public Share Link (local server mode):** Fetch public `https://chatgpt.com/share/...` URLs via the included local Node/Vite proxy (`/api/fetch-share`).
+
+## Export Formats
+- **PDF (.pdf):** Clean neutral black/white/gray print layout with centered "Developed by FerryPot Studio" footer. Direct vector PDF file download is supported when running locally via `npm run dev` / `npm run preview`; on static hosting, clean browser print-to-PDF is used automatically.
+- **Markdown (.md):** Clean GFM with optional YAML frontmatter and `$...$` / `\(...\)` math delimiter toggle.
+- **Standalone HTML (.html):** Single self-contained offline file with copy buttons on code blocks, optional dark/light toggle, and native MathML equations.
+
+## Privacy
+All parsing, editing, and document generation in the hosted web app run locally in the user's browser. AI Chat Exporter does not require an account and does not store conversations on a remote server.

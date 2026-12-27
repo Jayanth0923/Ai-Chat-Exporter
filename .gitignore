@@ -23,3 +23,8 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Hosting & CLI caches
+.firebase/
+.wrangler/
+worker/.wrangler/

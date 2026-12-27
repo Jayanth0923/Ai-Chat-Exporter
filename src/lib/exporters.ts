@@ -675,51 +675,95 @@ export function exportToStandaloneHtml(conv: ChatConversation, options: ExportOp
 }
 
 /**
- * Generate and download a real vector PDF file via the local headless Chromium endpoint
- * (`/api/export-pdf`) with ZERO print dialog box. Falls back cleanly to a clear error if unavailable.
+ * Fallback neutral print helper when running on static hosting (no local `/api/export-pdf` server).
+ * Prints the clean neutral export HTML inside a hidden iframe so users still get crisp vector PDFs.
  */
-export async function exportAndDownloadPdf(conv: ChatConversation, options: ExportOptions): Promise<string> {
+function printHtmlViaHiddenIframe(html: string): void {
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document;
+  if (!doc || !iframe.contentWindow) {
+    iframe.remove();
+    window.print();
+    return;
+  }
+
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  setTimeout(() => {
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } finally {
+      setTimeout(() => iframe.remove(), 2000);
+    }
+  }, 250);
+}
+
+/**
+ * Generate and download a real vector PDF file via the local headless Chromium endpoint
+ * (`/api/export-pdf`) with ZERO print dialog box. On static hosting where `/api/export-pdf`
+ * is unavailable, gracefully falls back to printing the neutral document via hidden iframe.
+ */
+export async function exportAndDownloadPdf(
+  conv: ChatConversation,
+  options: ExportOptions
+): Promise<{ filename: string; mode: 'download' | 'print-fallback' }> {
   const filename = slugifyFilename(conv.title, 'pdf');
-  // Suppress the in-body footer because Chromium's native repeating footerTemplate puts
-  // "Developed by FerryPot Studio" centered at the bottom of EVERY PDF page.
-  const html = exportToStandaloneHtml(conv, {
+  const htmlForServer = exportToStandaloneHtml(conv, {
     ...options,
     showFooter: false,
     htmlThemeToggle: false,
     htmlOfflineMath: true,
   });
 
-  const resp = await fetch('/api/export-pdf', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      html,
-      title: conv.title,
-      filename,
-      pageSize: options.pageSize,
-      margin: options.margin,
-      showFooter: options.showFooter,
-    }),
-  });
+  try {
+    const resp = await fetch('/api/export-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        html: htmlForServer,
+        title: conv.title,
+        filename,
+        pageSize: options.pageSize,
+        margin: options.margin,
+        showFooter: options.showFooter,
+      }),
+    });
 
-  const contentType = resp.headers.get('content-type') || '';
-  if (!resp.ok || !contentType.includes('application/pdf')) {
-    let message = 'PDF generation failed on the local server.';
-    if (contentType.includes('application/json')) {
-      const errBody = (await resp.json().catch(() => null)) as { message?: string } | null;
-      if (errBody?.message) message = errBody.message;
+    const contentType = resp.headers.get('content-type') || '';
+    if (resp.ok && contentType.includes('application/pdf')) {
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      return { filename, mode: 'download' };
     }
-    throw new Error(message);
+  } catch {
+    // Fall through to browser print fallback on static hosting
   }
 
-  const blob = await resp.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-  return filename;
+  const htmlForPrint = exportToStandaloneHtml(conv, {
+    ...options,
+    showFooter: options.showFooter,
+    htmlThemeToggle: false,
+    htmlOfflineMath: true,
+  });
+  printHtmlViaHiddenIframe(htmlForPrint);
+  return { filename, mode: 'print-fallback' };
 }
