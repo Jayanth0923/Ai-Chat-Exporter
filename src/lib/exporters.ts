@@ -90,6 +90,7 @@ export function exportToMarkdown(conv: ChatConversation, options: ExportOptions)
     if (conv.createdAt) lines.push(`date: ${new Date(conv.createdAt).toISOString()}`);
     lines.push(`messages: ${messages.length}`);
     lines.push(`exported: ${new Date().toISOString()}`);
+    lines.push(`publisher: FerryPot Studio`);
     lines.push('---');
     lines.push('');
   }
@@ -104,7 +105,7 @@ export function exportToMarkdown(conv: ChatConversation, options: ExportOptions)
     if (options.showTimestamps && conv.createdAt) metaParts.push(formatDate(conv.createdAt));
     metaParts.push(`${messages.length} message${messages.length === 1 ? '' : 's'}`);
     lines.push('');
-    lines.push(`> ${metaParts.join(' · ')}`);
+    lines.push(`> ${metaParts.join(' | ')}`);
     lines.push('');
   }
 
@@ -132,7 +133,7 @@ export function exportToMarkdown(conv: ChatConversation, options: ExportOptions)
     if (options.showTimestamps && msg.timestamp) headerMeta.push(formatDate(msg.timestamp));
 
     if (headerMeta.length > 0) {
-      lines.push(`## ${headerMeta.join(' · ')} {#message-${idx + 1}}`);
+      lines.push(`## ${headerMeta.join(' — ')} {#message-${idx + 1}}`);
       lines.push('');
     }
 
@@ -161,7 +162,7 @@ export function exportToMarkdown(conv: ChatConversation, options: ExportOptions)
 
   if (options.showFooter) {
     lines.push('');
-    lines.push(`*Exported with ChatPress on ${formatDate(Date.now())}.*`);
+    lines.push(`*Developed by FerryPot Studio — Exported ${formatDate(Date.now())}*`);
   }
 
   return `${lines.join('\n').replace(/\n{4,}/g, '\n\n\n').trim()}\n`;
@@ -169,74 +170,66 @@ export function exportToMarkdown(conv: ChatConversation, options: ExportOptions)
 
 /**
  * Self-contained CSS embedded into standalone HTML exports.
- * Supports light/dark modes, all 4 themes, syntax highlighting, tables, MathML, and print-to-PDF!
+ * Neutral document palette (no app UI accent color bleeding into exports).
  */
 const STANDALONE_HTML_CSS = `
 :root {
-  --bg: #f6f5f2;
-  --sheet: #ffffff;
-  --fg: #1c1917;
-  --muted: #64748b;
-  --border: #e5e7eb;
-  --accent: #059669;
-  --accent-soft: #ecfdf5;
-  --user-bg: #f1f5f9;
-  --user-border: #cbd5e1;
-  --code-bg: #f8fafc;
-  --code-header: #eef2f6;
-  --code-fg: #0f172a;
-  --quote-border: #059669;
-  --quote-bg: #f8fafc;
+  --bg: #F3F4F6;
+  --sheet: #FFFFFF;
+  --fg: #111827;
+  --muted: #4B5563;
+  --border: #E5E7EB;
+  --accent: #111827;
+  --accent-soft: #F3F4F6;
+  --user-bg: #F9FAFB;
+  --user-border: #E5E7EB;
+  --code-bg: #F9FAFB;
+  --code-header: #F3F4F6;
+  --code-fg: #111827;
+  --quote-bg: #F9FAFB;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 [data-theme="academic"] {
-  --bg: #f4f1ea;
-  --sheet: #fffdf9;
-  --fg: #1f1b16;
-  --accent: #7c2d12;
-  --accent-soft: #fef3c7;
-  --user-bg: #f6f2ea;
-  --user-border: #d6cfc2;
-  --quote-border: #9a3412;
+  --bg: #F3F4F6;
+  --sheet: #FFFFFF;
+  --fg: #111827;
+  --border: #D1D5DB;
+  --user-border: #D1D5DB;
   --font-body: 'Lora', Georgia, 'Times New Roman', serif;
   --font-heading: 'Lora', Georgia, 'Times New Roman', serif;
 }
 
 [data-theme="contrast"] {
-  --code-bg: #0f172a;
-  --code-header: #1e293b;
-  --code-fg: #e2e8f0;
-  --accent: #2563eb;
-  --accent-soft: #eff6ff;
-  --quote-border: #2563eb;
+  --code-bg: #111827;
+  --code-header: #1F2937;
+  --code-fg: #F9FAFB;
 }
 
 [data-theme="minimal"] {
-  --bg: #ffffff;
-  --sheet: #ffffff;
-  --user-bg: transparent;
-  --user-border: #e5e7eb;
-  --accent: #18181b;
-  --accent-soft: #f4f4f5;
-  --quote-border: #a1a1aa;
+  --bg: #FFFFFF;
+  --sheet: #FFFFFF;
+  --user-bg: #FFFFFF;
+  --user-border: #E5E7EB;
+  --quote-bg: #FFFFFF;
 }
 
 html.dark {
-  --bg: #0c0a09;
-  --sheet: #141210;
-  --fg: #f5f5f4;
-  --muted: #a8a29e;
-  --border: #292524;
-  --user-bg: #1c1917;
-  --user-border: #44403c;
-  --code-bg: #0f172a;
-  --code-header: #1e293b;
-  --code-fg: #e2e8f0;
-  --quote-bg: #1c1917;
-  --accent-soft: #064e3b;
+  --bg: #0F172A;
+  --sheet: #111827;
+  --fg: #F9FAFB;
+  --muted: #9CA3AF;
+  --border: #374151;
+  --user-bg: #1F2937;
+  --user-border: #374151;
+  --code-bg: #030712;
+  --code-header: #1F2937;
+  --code-fg: #F9FAFB;
+  --quote-bg: #1F2937;
+  --accent: #F9FAFB;
+  --accent-soft: #1F2937;
 }
 
 * { box-sizing: border-box; }
@@ -268,7 +261,7 @@ body[data-font="lg"] { font-size: 16.5px; }
   font-size: 12.5px;
   font-weight: 500;
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: 7px;
   cursor: pointer;
 }
 .toolbar button:hover { border-color: var(--accent); }
@@ -278,9 +271,8 @@ body[data-font="lg"] { font-size: 16.5px; }
   margin: 0 auto;
   background: var(--sheet);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 10px;
   padding: 44px 48px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
 }
 
 .doc-header {
@@ -303,14 +295,14 @@ body[data-font="lg"] { font-size: 16.5px; }
 .doc-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
   font-size: 12px;
   color: var(--muted);
 }
 .badge {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
@@ -321,10 +313,10 @@ body[data-font="lg"] { font-size: 16.5px; }
   margin: 0 0 28px;
   padding: 16px 20px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--quote-bg);
 }
-.toc h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.toc h2 { margin: 0 0 10px; font-size: 12.5px; font-weight: 600; color: var(--fg); }
 .toc ol { margin: 0; padding-left: 20px; font-size: 0.92em; }
 .toc li { margin: 4px 0; }
 .toc a { color: var(--fg); text-decoration: none; }
@@ -335,8 +327,7 @@ body[data-font="lg"] { font-size: 16.5px; }
 .msg-user {
   background: var(--user-bg);
   border: 1px solid var(--user-border);
-  border-left: 3px solid var(--accent);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 14px 18px;
 }
 .msg-role {
@@ -344,14 +335,12 @@ body[data-font="lg"] { font-size: 16.5px; }
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--muted);
 }
 .msg-role .role-user { color: var(--accent); }
-.msg-role .role-time { font-weight: 400; text-transform: none; letter-spacing: 0; margin-left: auto; }
+.msg-role .role-time { font-weight: 400; margin-left: auto; }
 
 .thoughts {
   margin: 10px 0 14px;
@@ -378,9 +367,9 @@ body[data-font="lg"] { font-size: 16.5px; }
 .prose blockquote {
   margin: 1em 0;
   padding: 10px 16px;
-  border-left: 3px solid var(--quote-border);
+  border: 1px solid var(--border);
   background: var(--quote-bg);
-  border-radius: 0 8px 8px 0;
+  border-radius: 8px;
 }
 .prose blockquote p { margin: 0.3em 0; }
 .prose a { color: var(--accent); }
@@ -405,7 +394,7 @@ body[data-font="lg"] { font-size: 16.5px; }
 .cp-code-block {
   margin: 1em 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   overflow: hidden;
   background: var(--code-bg);
   break-inside: avoid;
@@ -419,10 +408,10 @@ body[data-font="lg"] { font-size: 16.5px; }
   border-bottom: 1px solid var(--border);
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--muted);
+  color: var(--accent);
 }
 [data-theme="contrast"] .cp-code-header,
-html.dark .cp-code-header { color: #cbd5e1; border-bottom-color: #334155; }
+html.dark .cp-code-header { color: #E5E7EB; border-bottom-color: #374151; }
 .cp-copy-btn {
   border: 1px solid currentColor;
   background: transparent;
@@ -459,7 +448,8 @@ html.dark .cp-code-header { color: #cbd5e1; border-bottom-color: #334155; }
   text-align: left;
   vertical-align: top;
 }
-.prose th { background: var(--code-header); font-weight: 600; }
+.prose th { background: #F3F4F6; color: #111827; font-weight: 600; }
+html.dark .prose th { background: #1F2937; color: #F9FAFB; }
 
 /* Native MathML styling (works 100% offline in modern browsers) */
 math[display="block"], .katex-display {
@@ -472,32 +462,32 @@ math[display="block"], .katex-display {
 }
 math { font-size: 1.06em; }
 
-/* Highlight.js token colors (readable on light & dark backgrounds) */
-.hljs-comment, .hljs-quote { color: #64748b; font-style: italic; }
-.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-section, .hljs-link { color: #be123c; font-weight: 500; }
-.hljs-string, .hljs-title, .hljs-name, .hljs-type, .hljs-attribute, .hljs-symbol, .hljs-bullet, .hljs-addition { color: #047857; }
-.hljs-number, .hljs-meta, .hljs-built_in, .hljs-builtin-name, .hljs-params { color: #0369a1; }
-.hljs-function .hljs-title, .hljs-title.function_ { color: #6d28d9; }
-.hljs-variable, .hljs-template-variable, .hljs-deletion { color: #b45309; }
+/* Neutral print-safe highlight.js token colors */
+.hljs-comment, .hljs-quote { color: #6B7280; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-section, .hljs-link { color: #111827; font-weight: 700; }
+.hljs-string, .hljs-title, .hljs-name, .hljs-type, .hljs-attribute, .hljs-symbol, .hljs-bullet, .hljs-addition { color: #374151; }
+.hljs-number, .hljs-meta, .hljs-built_in, .hljs-builtin-name, .hljs-params { color: #1F2937; font-weight: 500; }
+.hljs-title.function_, .hljs-function .hljs-title { color: #111827; font-weight: 600; }
+.hljs-variable, .hljs-template-variable, .hljs-deletion { color: #4B5563; }
 [data-theme="contrast"] .hljs-keyword, html.dark .hljs-keyword,
 [data-theme="contrast"] .hljs-literal, html.dark .hljs-literal,
-[data-theme="contrast"] .hljs-section, html.dark .hljs-section { color: #fb7185; }
+[data-theme="contrast"] .hljs-section, html.dark .hljs-section { color: #FFFFFF; font-weight: 700; }
 [data-theme="contrast"] .hljs-string, html.dark .hljs-string,
 [data-theme="contrast"] .hljs-title, html.dark .hljs-title,
 [data-theme="contrast"] .hljs-type, html.dark .hljs-type,
 [data-theme="contrast"] .hljs-attribute, html.dark .hljs-attribute,
 [data-theme="contrast"] .hljs-symbol, html.dark .hljs-symbol,
 [data-theme="contrast"] .hljs-bullet, html.dark .hljs-bullet,
-[data-theme="contrast"] .hljs-addition, html.dark .hljs-addition { color: #6ee7b7; }
+[data-theme="contrast"] .hljs-addition, html.dark .hljs-addition { color: #D1D5DB; }
 [data-theme="contrast"] .hljs-number, [data-theme="contrast"] .hljs-built_in,
 [data-theme="contrast"] .hljs-meta, [data-theme="contrast"] .hljs-params,
 html.dark .hljs-number, html.dark .hljs-built_in,
-html.dark .hljs-meta, html.dark .hljs-params { color: #7dd3fc; }
+html.dark .hljs-meta, html.dark .hljs-params { color: #E5E7EB; }
 [data-theme="contrast"] .hljs-title.function_, html.dark .hljs-title.function_,
-[data-theme="contrast"] .hljs-function .hljs-title, html.dark .hljs-function .hljs-title { color: #c4b5fd; }
+[data-theme="contrast"] .hljs-function .hljs-title, html.dark .hljs-function .hljs-title { color: #F9FAFB; }
 [data-theme="contrast"] .hljs-variable, html.dark .hljs-variable,
-[data-theme="contrast"] .hljs-deletion, html.dark .hljs-deletion { color: #fcd34d; }
-[data-theme="contrast"] .hljs-comment, html.dark .hljs-comment { color: #94a3b8; }
+[data-theme="contrast"] .hljs-deletion, html.dark .hljs-deletion { color: #9CA3AF; }
+[data-theme="contrast"] .hljs-comment, html.dark .hljs-comment { color: #9CA3AF; }
 
 .doc-footer {
   margin-top: 32px;
@@ -505,21 +495,41 @@ html.dark .hljs-meta, html.dark .hljs-params { color: #7dd3fc; }
   border-top: 1px solid var(--border);
   font-size: 11.5px;
   color: var(--muted);
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.doc-footer-left {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-footer-center {
+  color: var(--accent);
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+.doc-footer-right {
+  text-align: right;
+  white-space: nowrap;
 }
 
 @media (max-width: 680px) {
   body { padding: 12px 8px 36px; }
-  .sheet { padding: 24px 20px; border-radius: 10px; }
+  .sheet { padding: 24px 20px; }
+  .doc-footer { grid-template-columns: 1fr; text-align: center; gap: 4px; }
+  .doc-footer-right { text-align: center; }
 }
 
 @media print {
   body { background: #fff !important; padding: 0 !important; }
   .toolbar, .cp-copy-btn { display: none !important; }
-  .sheet { border: none !important; box-shadow: none !important; padding: 0 !important; max-width: 100% !important; }
+  .sheet { border: none !important; padding: 0 !important; max-width: 100% !important; }
   .cp-table-wrap { overflow: visible !important; }
   .cp-code-block pre { white-space: pre-wrap !important; word-break: break-word !important; }
+  .doc-footer { break-inside: avoid; page-break-inside: avoid; }
   thead { display: table-header-group; }
 }
 `;
@@ -630,8 +640,9 @@ export function exportToStandaloneHtml(conv: ChatConversation, options: ExportOp
 
   const footerHtml = options.showFooter
     ? `<footer class="doc-footer">
-        <span>${escapeHtml(conv.title)}</span>
-        <span>Exported with ChatPress · ${escapeHtml(formatDate(Date.now()))}</span>
+        <span class="doc-footer-left">${escapeHtml(conv.title)}</span>
+        <span class="doc-footer-center">Developed by FerryPot Studio</span>
+        <span class="doc-footer-right">${escapeHtml(formatDate(Date.now()))}</span>
       </footer>`
     : '';
 
@@ -661,4 +672,54 @@ export function exportToStandaloneHtml(conv: ChatConversation, options: ExportOp
 </body>
 </html>
 `;
+}
+
+/**
+ * Generate and download a real vector PDF file via the local headless Chromium endpoint
+ * (`/api/export-pdf`) with ZERO print dialog box. Falls back cleanly to a clear error if unavailable.
+ */
+export async function exportAndDownloadPdf(conv: ChatConversation, options: ExportOptions): Promise<string> {
+  const filename = slugifyFilename(conv.title, 'pdf');
+  // Suppress the in-body footer because Chromium's native repeating footerTemplate puts
+  // "Developed by FerryPot Studio" centered at the bottom of EVERY PDF page.
+  const html = exportToStandaloneHtml(conv, {
+    ...options,
+    showFooter: false,
+    htmlThemeToggle: false,
+    htmlOfflineMath: true,
+  });
+
+  const resp = await fetch('/api/export-pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      html,
+      title: conv.title,
+      filename,
+      pageSize: options.pageSize,
+      margin: options.margin,
+      showFooter: options.showFooter,
+    }),
+  });
+
+  const contentType = resp.headers.get('content-type') || '';
+  if (!resp.ok || !contentType.includes('application/pdf')) {
+    let message = 'PDF generation failed on the local server.';
+    if (contentType.includes('application/json')) {
+      const errBody = (await resp.json().catch(() => null)) as { message?: string } | null;
+      if (errBody?.message) message = errBody.message;
+    }
+    throw new Error(message);
+  }
+
+  const blob = await resp.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return filename;
 }

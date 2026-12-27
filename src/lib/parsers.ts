@@ -320,6 +320,7 @@ interface RawChatGptConversation {
   current_node?: string;
   default_model_slug?: string;
   mapping?: Record<string, RawChatGptNode>;
+  linear_conversation?: RawChatGptNode[];
 }
 
 /**
@@ -383,9 +384,14 @@ function parseSingleRawConversation(
   source: ChatConversation['source'],
   assetMap?: Map<string, ChatImage>
 ): ChatConversation | null {
-  if (!raw || typeof raw !== 'object' || !raw.mapping) return null;
+  if (!raw || typeof raw !== 'object') return null;
 
-  const nodes = extractActiveBranchNodes(raw);
+  const nodes = Array.isArray(raw.linear_conversation) && raw.linear_conversation.length > 0
+    ? raw.linear_conversation
+    : raw.mapping
+      ? extractActiveBranchNodes(raw)
+      : [];
+  if (nodes.length === 0) return null;
   const messages: ChatMessage[] = [];
   let pendingThoughts: string[] = [];
 
@@ -517,6 +523,19 @@ function parseSingleRawConversation(
     model: raw.default_model_slug || messages.find((m) => m.model)?.model,
     messages,
   };
+}
+
+/**
+ * Parse a raw conversation object extracted from a public ChatGPT share link payload.
+ */
+export function parseShareConversationObject(
+  rawObj: Record<string, unknown>,
+  sourceUrl: string
+): ChatConversation | null {
+  const conv = parseSingleRawConversation(rawObj as RawChatGptConversation, 'share-link');
+  if (!conv) return null;
+  conv.sourceUrl = sourceUrl;
+  return conv;
 }
 
 /**

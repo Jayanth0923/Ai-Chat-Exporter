@@ -1,11 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   ClipboardPaste,
-  FileCode2,
-  FileJson,
-  FileText,
-  FileArchive,
-  Sparkles,
+  Link2,
   Upload,
   X,
   AlertCircle,
@@ -13,35 +9,20 @@ import {
   Loader2,
 } from 'lucide-react';
 import type { ChatConversation } from '../types';
-import { parseChatGptJson, parseChatGptZip, parsePlainTextChat, parseRichChatHtml } from '../lib/parsers';
+import {
+  ImportError,
+  fetchShareConversation,
+  importPastedContent,
+  importUploadedFile,
+  inspectHtmlStats,
+  type PasteStats,
+} from '../lib/importHelpers';
 
 interface ImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onImportSingle: (conv: ChatConversation) => void;
   onImportMultiple: (convs: ChatConversation[], imageCount?: number) => void;
-  onLoadSample: () => void;
-}
-
-interface PasteStats {
-  kind: 'html' | 'text';
-  codeBlocks: number;
-  tables: number;
-  mathNodes: number;
-  images: number;
-  turns: number;
-}
-
-function inspectHtmlStats(html: string): PasteStats {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  return {
-    kind: 'html',
-    codeBlocks: doc.querySelectorAll('pre').length,
-    tables: doc.querySelectorAll('table').length,
-    mathNodes: doc.querySelectorAll('.katex, math').length,
-    images: doc.querySelectorAll('img').length,
-    turns: doc.querySelectorAll('[data-message-author-role], article[data-testid^="conversation-turn-"]').length,
-  };
 }
 
 export function ImportModal({
@@ -49,15 +30,16 @@ export function ImportModal({
   onClose,
   onImportSingle,
   onImportMultiple,
-  onLoadSample,
 }: ImportModalProps) {
-  const [tab, setTab] = useState<'paste' | 'upload'>('paste');
+  const [tab, setTab] = useState<'link' | 'paste' | 'upload'>('link');
+  const [shareUrl, setShareUrl] = useState('');
   const [pastedText, setPastedText] = useState('');
   const [capturedHtml, setCapturedHtml] = useState('');
   const [pasteStats, setPasteStats] = useState<PasteStats | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [suggestPasteFallback, setSuggestPasteFallback] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
@@ -67,6 +49,28 @@ export function ImportModal({
     setCapturedHtml('');
     setPasteStats(null);
     setError(null);
+    setSuggestPasteFallback(false);
+  };
+
+  const handleFetchShareLink = async () => {
+    setError(null);
+    setSuggestPasteFallback(false);
+    setLoading(true);
+    try {
+      const conv = await fetchShareConversation(shareUrl);
+      onImportSingle(conv);
+      setShareUrl('');
+      onClose();
+    } catch (err) {
+      if (err instanceof ImportError) {
+        setError(err.message);
+        setSuggestPasteFallback(err.suggestPasteFallback);
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to fetch share link.');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -87,7 +91,7 @@ export function ImportModal({
           kind: 'text',
           codeBlocks: (text.match(/```/g)?.length ?? 0) >> 1,
           tables: 0,
-          mathNodes: (text.match(/\$\$|\\\[|\\\(/g)?.length ?? 0),
+          mathNodes: text.match(/\$\$|\\\[|\\\(/g)?.length ?? 0,
           images: 0,
           turns: 0,
         });
@@ -98,7 +102,7 @@ export function ImportModal({
         kind: 'text',
         codeBlocks: (text.match(/```/g)?.length ?? 0) >> 1,
         tables: 0,
-        mathNodes: (text.match(/\$\$|\\\[|\\\(/g)?.length ?? 0),
+        mathNodes: text.match(/\$\$|\\\[|\\\(/g)?.length ?? 0,
         images: 0,
         turns: 0,
       });
@@ -107,20 +111,8 @@ export function ImportModal({
 
   const handleImportPaste = () => {
     setError(null);
-    if (!capturedHtml.trim() && !pastedText.trim()) {
-      setError('Paste a ChatGPT conversation or answer first.');
-      return;
-    }
-
     try {
-      const conv = capturedHtml.trim()
-        ? parseRichChatHtml(capturedHtml, pastedText, 'paste-html')
-        : parsePlainTextChat(pastedText, 'paste-text');
-
-      if (conv.messages.length === 0) {
-        setError('Could not extract any messages from the pasted content.');
-        return;
-      }
+      const conv = importPastedContent(capturedHtml, pastedText);
       onImportSingle(conv);
       resetPaste();
       onClose();
@@ -133,47 +125,13 @@ export function ImportModal({
     setError(null);
     setLoading(true);
     try {
-      const ext = file.name.split('.').pop()?.toLowerCase() || '';
-      if (ext === 'zip') {
-        const { conversations, imageCount } = await parseChatGptZip(file);
-        if (conversations.length === 0) {
-          throw new Error('No conversations found inside conversations.json.');
-        }
-        onImportMultiple(conversations, imageCount);
-        onClose();
-      } else if (ext === 'json') {
-        const text = await file.text();
-        const conversations = parseChatGptJson(text);
-        if (conversations.length === 0) {
-          throw new Error('No ChatGPT conversations found in this JSON file.');
-        }
-        if (conversations.length === 1) {
-          onImportSingle(conversations[0]);
-        } else {
-          onImportMultiple(conversations, 0);
-        }
-        onClose();
-      } else if (ext === 'html' || ext === 'htm') {
-        const html = await file.text();
-        const titleHint = file.name.replace(/\.(html?|htm)$/i, '').replace(/[_-]+/g, ' ').trim();
-        const conv = parseRichChatHtml(html, '', 'file-html', titleHint || undefined);
-        if (conv.messages.length === 0) {
-          throw new Error('Could not find any readable chat content in that HTML file.');
-        }
-        onImportSingle(conv);
-        onClose();
-      } else if (ext === 'md' || ext === 'markdown' || ext === 'txt') {
-        const text = await file.text();
-        const titleHint = file.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[_-]+/g, ' ').trim();
-        const conv = parsePlainTextChat(text, 'file-md', titleHint || undefined);
-        if (conv.messages.length === 0) {
-          throw new Error('The uploaded file appears to be empty.');
-        }
-        onImportSingle(conv);
-        onClose();
+      const out = await importUploadedFile(file);
+      if (out.conversations.length === 1) {
+        onImportSingle(out.conversations[0]);
       } else {
-        throw new Error(`Unsupported file type ".${ext}". Please upload .zip, .json, .html, .md, or .txt.`);
+        onImportMultiple(out.conversations, out.imageCount);
       }
+      onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to read file.');
     } finally {
@@ -190,7 +148,7 @@ export function ImportModal({
 
   return (
     <div
-      className="cp-no-print fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 p-4 backdrop-blur-xs"
+      className="cp-no-print fixed inset-0 z-50 flex items-center justify-center bg-[#1E293B]/45 p-4 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -198,72 +156,105 @@ export function ImportModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Import ChatGPT Conversation"
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl"
+        aria-label="Import Conversation"
+        className="w-full max-w-2xl overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-2xl"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-stone-900">Import ChatGPT Conversation</h2>
-            <p className="text-xs text-stone-500">Everything runs locally in your browser — nothing is uploaded.</p>
-          </div>
+        <div className="flex items-center justify-between border-b border-[#E2E8F0] px-6 py-4">
+          <h2 className="text-base font-semibold text-[#1E293B]">Import Conversation</h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-stone-500 transition hover:bg-stone-100 hover:text-stone-900"
+            className="rounded-lg p-1.5 text-[#64748B] transition hover:bg-[#F7F8FA] hover:text-[#1E293B]"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-1 border-b border-stone-200 bg-stone-50/70 px-6 pt-2">
+        <div className="flex flex-wrap gap-1 border-b border-[#E2E8F0] bg-[#F7F8FA] px-6 pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              setTab('link');
+              setError(null);
+              setSuggestPasteFallback(false);
+            }}
+            className={`inline-flex items-center gap-2 rounded-t-lg border border-b-0 px-3.5 py-2 text-sm font-medium transition ${
+              tab === 'link'
+                ? 'border-[#E2E8F0] bg-white text-[#2563EB]'
+                : 'border-transparent text-[#64748B] hover:text-[#1E293B]'
+            }`}
+          >
+            <Link2 className="h-4 w-4" />
+            Share Link
+          </button>
           <button
             type="button"
             onClick={() => {
               setTab('paste');
               setError(null);
+              setSuggestPasteFallback(false);
             }}
-            className={`inline-flex items-center gap-2 rounded-t-lg border border-b-0 px-4 py-2 text-sm font-medium transition ${
+            className={`inline-flex items-center gap-2 rounded-t-lg border border-b-0 px-3.5 py-2 text-sm font-medium transition ${
               tab === 'paste'
-                ? 'border-stone-200 bg-white text-emerald-700'
-                : 'border-transparent text-stone-600 hover:text-stone-900'
+                ? 'border-[#E2E8F0] bg-white text-[#2563EB]'
+                : 'border-transparent text-[#64748B] hover:text-[#1E293B]'
             }`}
           >
             <ClipboardPaste className="h-4 w-4" />
-            Paste from ChatGPT
+            Paste Chat
           </button>
           <button
             type="button"
             onClick={() => {
               setTab('upload');
               setError(null);
+              setSuggestPasteFallback(false);
             }}
-            className={`inline-flex items-center gap-2 rounded-t-lg border border-b-0 px-4 py-2 text-sm font-medium transition ${
+            className={`inline-flex items-center gap-2 rounded-t-lg border border-b-0 px-3.5 py-2 text-sm font-medium transition ${
               tab === 'upload'
-                ? 'border-stone-200 bg-white text-emerald-700'
-                : 'border-transparent text-stone-600 hover:text-stone-900'
+                ? 'border-[#E2E8F0] bg-white text-[#2563EB]'
+                : 'border-transparent text-[#64748B] hover:text-[#1E293B]'
             }`}
           >
             <Upload className="h-4 w-4" />
-            Upload File (.zip, .json, .html, .md)
+            Upload File
           </button>
         </div>
 
-        {/* Body */}
         <div className="p-6">
-          {tab === 'paste' ? (
-            <div className="space-y-3">
-              <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-xs text-emerald-900">
-                <strong>Best results:</strong> Select the conversation directly on ChatGPT, press{' '}
-                <kbd className="rounded border border-emerald-300 bg-white px-1 py-0.5 font-mono text-[10px]">
-                  Ctrl+C
-                </kbd>
-                , and paste below. We automatically capture rich formatting — code languages, tables, images, and exact
-                LaTeX math (no duplicated equations).
+          {tab === 'link' ? (
+            <div className="space-y-2.5">
+              <label htmlFor="share-url-input" className="block text-xs font-medium text-[#1E293B]">
+                Public ChatGPT Share URL
+              </label>
+              <div className="relative">
+                <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+                <input
+                  id="share-url-input"
+                  type="url"
+                  value={shareUrl}
+                  onChange={(e) => {
+                    setShareUrl(e.target.value);
+                    if (error) setError(null);
+                    if (suggestPasteFallback) setSuggestPasteFallback(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !loading) {
+                      void handleFetchShareLink();
+                    }
+                  }}
+                  placeholder="https://chatgpt.com/share/..."
+                  autoFocus
+                  className="w-full rounded-lg border border-[#CBD5E1] bg-[#F7F8FA] py-3 pl-10 pr-4 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-[#2563EB]/20"
+                />
               </div>
-
+              <p className="text-[11px] text-[#64748B]">
+                Supports chatgpt.com/share/... and chat.openai.com/share/...
+              </p>
+            </div>
+          ) : tab === 'paste' ? (
+            <div className="space-y-3">
               <textarea
                 value={pastedText}
                 onChange={(e) => {
@@ -274,45 +265,24 @@ export function ImportModal({
                   }
                 }}
                 onPaste={handlePaste}
-                placeholder={`Paste directly from ChatGPT here (Ctrl+V)…\n\nOr paste Markdown/text using markers like:\nYou said:\nExplain binary search\n\nChatGPT said:\nHere is how it works...`}
-                className="h-56 w-full resize-none rounded-xl border border-stone-300 bg-stone-50/50 p-3.5 font-mono text-xs leading-relaxed text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+                placeholder="Paste directly from ChatGPT (Ctrl+C, Ctrl+V) to preserve code, tables, images, and LaTeX…"
+                className="h-56 w-full resize-none rounded-lg border border-[#CBD5E1] bg-[#F7F8FA] p-3.5 font-mono text-xs leading-relaxed text-[#1E293B] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-[#2563EB]/20"
               />
 
               {pasteStats && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  <span className="font-medium">
-                    {pasteStats.kind === 'html' ? 'Rich HTML captured' : 'Plain text / Markdown captured'}
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-2.5 text-xs text-[#64748B]">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#2563EB]" />
+                  <span className="font-medium text-[#1E293B]">
+                    {pasteStats.kind === 'html' ? 'Rich HTML captured' : 'Plain text captured'}
                   </span>
-                  {pasteStats.turns > 0 && (
-                    <span className="rounded bg-white px-1.5 py-0.5 text-[11px] text-stone-600 ring-1 ring-stone-200">
-                      {pasteStats.turns} turns
-                    </span>
-                  )}
-                  {pasteStats.codeBlocks > 0 && (
-                    <span className="rounded bg-white px-1.5 py-0.5 text-[11px] text-stone-600 ring-1 ring-stone-200">
-                      {pasteStats.codeBlocks} code block{pasteStats.codeBlocks === 1 ? '' : 's'}
-                    </span>
-                  )}
-                  {pasteStats.tables > 0 && (
-                    <span className="rounded bg-white px-1.5 py-0.5 text-[11px] text-stone-600 ring-1 ring-stone-200">
-                      {pasteStats.tables} table{pasteStats.tables === 1 ? '' : 's'}
-                    </span>
-                  )}
-                  {pasteStats.mathNodes > 0 && (
-                    <span className="rounded bg-white px-1.5 py-0.5 text-[11px] text-stone-600 ring-1 ring-stone-200">
-                      {pasteStats.mathNodes} equation{pasteStats.mathNodes === 1 ? '' : 's'}
-                    </span>
-                  )}
-                  {pasteStats.images > 0 && (
-                    <span className="rounded bg-white px-1.5 py-0.5 text-[11px] text-stone-600 ring-1 ring-stone-200">
-                      {pasteStats.images} image{pasteStats.images === 1 ? '' : 's'}
-                    </span>
-                  )}
+                  {pasteStats.turns > 0 && <span>{pasteStats.turns} turns</span>}
+                  {pasteStats.codeBlocks > 0 && <span>{pasteStats.codeBlocks} code</span>}
+                  {pasteStats.tables > 0 && <span>{pasteStats.tables} tables</span>}
+                  {pasteStats.mathNodes > 0 && <span>{pasteStats.mathNodes} equations</span>}
                   <button
                     type="button"
                     onClick={resetPaste}
-                    className="ml-auto text-[11px] font-medium text-stone-500 hover:text-stone-900"
+                    className="ml-auto font-medium text-[#64748B] hover:text-[#1E293B]"
                   >
                     Clear
                   </button>
@@ -320,113 +290,94 @@ export function ImportModal({
               )}
             </div>
           ) : (
-            <div className="space-y-4">
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition ${
-                  isDragging
-                    ? 'border-emerald-500 bg-emerald-50/70'
-                    : 'border-stone-300 bg-stone-50/50 hover:border-emerald-400 hover:bg-emerald-50/30'
-                }`}
-              >
-                {loading ? (
-                  <Loader2 className="mb-3 h-9 w-9 animate-spin text-emerald-600" />
-                ) : (
-                  <Upload className="mb-3 h-9 w-9 text-stone-400" />
-                )}
-                <p className="text-sm font-medium text-stone-800">
-                  {loading ? 'Reading file & extracting images…' : 'Drop your ChatGPT export here or click to browse'}
-                </p>
-                <p className="mt-1 text-xs text-stone-500">Supports .zip (with images), conversations.json, .html, .md, .txt</p>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".zip,.json,.html,.htm,.md,.markdown,.txt"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void processFile(f);
-                    e.target.value = '';
-                  }}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-2.5 text-center">
-                  <FileArchive className="mx-auto mb-1 h-4 w-4 text-emerald-600" />
-                  <p className="text-[11px] font-semibold text-stone-800">.zip Export</p>
-                  <p className="text-[10px] text-stone-500">Chats + images</p>
-                </div>
-                <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-2.5 text-center">
-                  <FileJson className="mx-auto mb-1 h-4 w-4 text-sky-600" />
-                  <p className="text-[11px] font-semibold text-stone-800">conversations.json</p>
-                  <p className="text-[10px] text-stone-500">Full history</p>
-                </div>
-                <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-2.5 text-center">
-                  <FileCode2 className="mx-auto mb-1 h-4 w-4 text-amber-600" />
-                  <p className="text-[11px] font-semibold text-stone-800">Saved .html</p>
-                  <p className="text-[10px] text-stone-500">Web page save</p>
-                </div>
-                <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-2.5 text-center">
-                  <FileText className="mx-auto mb-1 h-4 w-4 text-violet-600" />
-                  <p className="text-[11px] font-semibold text-stone-800">.md / .txt</p>
-                  <p className="text-[10px] text-stone-500">Plain transcript</p>
-                </div>
-              </div>
-
-              <p className="text-[11px] text-stone-500">
-                To download your official archive from ChatGPT: open{' '}
-                <span className="font-medium text-stone-700">Settings → Data controls → Export data</span>.
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-12 text-center transition ${
+                isDragging
+                  ? 'border-[#2563EB] bg-[#2563EB]/5'
+                  : 'border-[#CBD5E1] bg-[#F7F8FA] hover:border-[#2563EB]'
+              }`}
+            >
+              {loading ? (
+                <Loader2 className="mb-3 h-8 w-8 animate-spin text-[#2563EB]" />
+              ) : (
+                <Upload className="mb-3 h-8 w-8 text-[#64748B]" />
+              )}
+              <p className="text-sm font-medium text-[#1E293B]">
+                {loading ? 'Reading file…' : 'Drop file here or click to browse'}
               </p>
+              <p className="mt-1 text-xs text-[#64748B]">.zip, conversations.json, .html, .md, .txt</p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".zip,.json,.html,.htm,.md,.markdown,.txt"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void processFile(f);
+                  e.target.value = '';
+                }}
+              />
             </div>
           )}
 
           {error && (
-            <div className="mt-3 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
+            <div className="mt-3 space-y-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-900">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              {suggestPasteFallback && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('paste');
+                    setError(null);
+                    setSuggestPasteFallback(false);
+                  }}
+                  className="ml-6 font-semibold text-rose-900 underline underline-offset-2 hover:text-rose-700"
+                >
+                  Open Paste Chat tab instead
+                </button>
+              )}
             </div>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between border-t border-stone-200 bg-stone-50/70 px-6 py-3.5">
+        <div className="flex items-center justify-end gap-2 border-t border-[#E2E8F0] bg-[#F7F8FA] px-6 py-3.5">
           <button
             type="button"
-            onClick={() => {
-              onLoadSample();
-              onClose();
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900"
+            onClick={onClose}
+            className="rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-xs font-medium text-[#1E293B] transition hover:bg-[#F7F8FA]"
           >
-            <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-            Load sample conversation
+            Cancel
           </button>
-
-          <div className="flex items-center gap-2">
+          {tab === 'link' && (
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-lg border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
+              disabled={loading}
+              onClick={() => void handleFetchShareLink()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1D4ED8] disabled:opacity-60"
             >
-              Cancel
+              {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {loading ? 'Fetching…' : 'Fetch Conversation'}
             </button>
-            {tab === 'paste' && (
-              <button
-                type="button"
-                onClick={handleImportPaste}
-                className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
-              >
-                Import Conversation
-              </button>
-            )}
-          </div>
+          )}
+          {tab === 'paste' && (
+            <button
+              type="button"
+              onClick={handleImportPaste}
+              className="rounded-lg bg-[#2563EB] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1D4ED8]"
+            >
+              Import Conversation
+            </button>
+          )}
         </div>
       </div>
     </div>

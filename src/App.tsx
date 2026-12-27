@@ -1,19 +1,26 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  ChevronLeft,
   ClipboardCopy,
   Download,
   FileCode2,
   FileText,
-  Printer,
+  Loader2,
   SlidersHorizontal,
   Upload,
 } from 'lucide-react';
 import { DEFAULT_EXPORT_OPTIONS } from './types';
 import type { ChatConversation, ChatMessage, ExportOptions, PageMargin } from './types';
-import { SAMPLE_CONVERSATION } from './lib/sampleData';
 import { makeId } from './lib/parsers';
-import { downloadFile, exportToMarkdown, exportToStandaloneHtml, slugifyFilename } from './lib/exporters';
+import {
+  downloadFile,
+  exportAndDownloadPdf,
+  exportToMarkdown,
+  exportToStandaloneHtml,
+  slugifyFilename,
+} from './lib/exporters';
+import { LandingPage, type DirectFormat } from './components/LandingPage';
 import { ImportModal } from './components/ImportModal';
 import { ConversationPicker } from './components/ConversationPicker';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -54,8 +61,16 @@ function buildTocSnippet(text: string): string {
   return `${(lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim()}…`;
 }
 
+const EMPTY_CONVERSATION: ChatConversation = {
+  id: 'empty-conv',
+  title: '',
+  source: 'empty',
+  messages: [],
+};
+
 export default function App() {
-  const [conversation, setConversation] = useState<ChatConversation>(SAMPLE_CONVERSATION);
+  const [view, setView] = useState<'landing' | 'editor'>('landing');
+  const [conversation, setConversation] = useState<ChatConversation>(EMPTY_CONVERSATION);
   const [archive, setArchive] = useState<ChatConversation[]>([]);
   const [archiveImages, setArchiveImages] = useState(0);
   const [options, setOptions] = useState<ExportOptions>(DEFAULT_EXPORT_OPTIONS);
@@ -65,23 +80,78 @@ export default function App() {
     () => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true)
   );
   const [copiedMd, setCopiedMd] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Sync document title while printing so browsers suggest a clean PDF filename
+  const pendingPickerActionRef = useRef<{ mode: 'direct' | 'edit'; format: DirectFormat } | null>(null);
+
   useEffect(() => {
-    const prev = document.title;
-    const clean = conversation.title.trim();
-    document.title = clean ? `${clean} — ChatPress` : 'ChatPress';
-    return () => {
-      document.title = prev;
-    };
-  }, [conversation.title]);
+    const clean = view === 'editor' ? conversation.title.trim() : '';
+    document.title = clean ? `${clean} — Ai Chat Expoter` : 'Ai Chat Expoter';
+  }, [view, conversation.title]);
 
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
       setToast((curr) => (curr === msg ? null : curr));
-    }, 2600);
+    }, 2800);
+  };
+
+  const executeDirectExport = async (conv: ChatConversation, format: DirectFormat) => {
+    if (format === 'md') {
+      const md = exportToMarkdown(conv, DEFAULT_EXPORT_OPTIONS);
+      const filename = slugifyFilename(conv.title, 'md');
+      downloadFile(md, filename, 'text/markdown');
+      showToast(`Downloaded ${filename}`);
+      return;
+    }
+
+    if (format === 'html') {
+      const html = exportToStandaloneHtml(conv, DEFAULT_EXPORT_OPTIONS);
+      const filename = slugifyFilename(conv.title, 'html');
+      downloadFile(html, filename, 'text/html');
+      showToast(`Downloaded ${filename}`);
+      return;
+    }
+
+    setExportingPdf(true);
+    showToast('Generating PDF file…');
+    try {
+      const filename = await exportAndDownloadPdf(conv, DEFAULT_EXPORT_OPTIONS);
+      showToast(`Downloaded ${filename}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'PDF download failed.');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleLandingDirectExport = (
+    convs: ChatConversation[],
+    format: DirectFormat,
+    imageCount: number
+  ) => {
+    if (convs.length > 1) {
+      setArchive(convs);
+      setArchiveImages(imageCount);
+      pendingPickerActionRef.current = { mode: 'direct', format };
+      setPickerOpen(true);
+      return;
+    }
+    void executeDirectExport(convs[0], format);
+  };
+
+  const handleLandingEditAndExport = (convs: ChatConversation[], imageCount: number) => {
+    setArchive(convs.length > 1 ? convs : []);
+    setArchiveImages(imageCount);
+    if (convs.length > 1) {
+      pendingPickerActionRef.current = { mode: 'edit', format: 'pdf' };
+      setPickerOpen(true);
+      return;
+    }
+    setConversation(convs[0]);
+    setView('editor');
+    showToast(`Loaded ${convs[0].messages.length} message${convs[0].messages.length === 1 ? '' : 's'}`);
   };
 
   const updateOptions = (patch: Partial<ExportOptions>) => {
@@ -133,7 +203,6 @@ export default function App() {
       ...prev,
       messages: [...prev.messages, newMsg],
     }));
-    showToast(`Added ${role === 'user' ? 'prompt' : 'reply'} — hover it to edit`);
   };
 
   const handleImportSingle = (conv: ChatConversation) => {
@@ -146,11 +215,24 @@ export default function App() {
     setArchiveImages(imageCount);
     setConversation(convs[0]);
     if (convs.length > 1) {
+      pendingPickerActionRef.current = { mode: 'edit', format: 'pdf' };
       setPickerOpen(true);
-      showToast(`Loaded ${convs.length} conversations${imageCount ? ` & ${imageCount} images` : ''}`);
+      showToast(`Loaded ${convs.length} conversations${imageCount ? ` and ${imageCount} images` : ''}`);
     } else {
       showToast(`Imported ${convs[0].messages.length} messages`);
     }
+  };
+
+  const handlePickerSelect = (conv: ChatConversation) => {
+    const pending = pendingPickerActionRef.current;
+    pendingPickerActionRef.current = null;
+    if (pending?.mode === 'direct') {
+      void executeDirectExport(conv, pending.format);
+      return;
+    }
+    setConversation(conv);
+    setView('editor');
+    showToast(`Opened "${conv.title}"`);
   };
 
   const includedMessages = useMemo(
@@ -171,33 +253,36 @@ export default function App() {
     [conversation.messages]
   );
 
-  const handleExportPdf = () => {
+  const handleExportPdf = async () => {
     if (includedMessages.length === 0) {
-      showToast('Select at least one message to export.');
+      showToast('Select at least one message before exporting.');
       return;
     }
-    // Use clean title for the browser's default PDF filename
-    const prevTitle = document.title;
-    document.title = slugifyFilename(conversation.title, 'pdf').replace(/\.pdf$/, '');
-    window.print();
-    window.setTimeout(() => {
-      document.title = prevTitle;
-    }, 300);
+    setExportingPdf(true);
+    showToast('Generating PDF file…');
+    try {
+      const filename = await exportAndDownloadPdf(conversation, options);
+      showToast(`Downloaded ${filename}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'PDF download failed.');
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   const handleExportMarkdown = () => {
     if (includedMessages.length === 0) {
-      showToast('Select at least one message to export.');
+      showToast('Select at least one message before exporting.');
       return;
     }
     const md = exportToMarkdown(conversation, options);
     downloadFile(md, slugifyFilename(conversation.title, 'md'), 'text/markdown');
-    showToast('Downloaded Markdown (.md)');
+    showToast('Downloaded Markdown file');
   };
 
   const handleCopyMarkdown = async () => {
     if (includedMessages.length === 0) {
-      showToast('Select at least one message to copy.');
+      showToast('Select at least one message before copying.');
       return;
     }
     const md = exportToMarkdown(conversation, options);
@@ -209,61 +294,95 @@ export default function App() {
 
   const handleExportHtml = () => {
     if (includedMessages.length === 0) {
-      showToast('Select at least one message to export.');
+      showToast('Select at least one message before exporting.');
       return;
     }
     const html = exportToStandaloneHtml(conversation, options);
     downloadFile(html, slugifyFilename(conversation.title, 'html'), 'text/html');
-    showToast('Downloaded standalone HTML (.html)');
+    showToast('Downloaded standalone HTML file');
   };
 
-  // Dynamic @page print rule reflecting the user's chosen page size & margins
   const dynamicPageCss = `@media print { @page { size: ${options.pageSize}; margin: ${MARGIN_MM[options.margin]}; } }`;
-
-  // Approximate visual width for preview paper
   const sheetMaxWidth = options.pageSize === 'A4' ? 'max-w-[794px]' : 'max-w-[816px]';
 
+  // ---------------- LANDING VIEW ----------------
+  if (view === 'landing') {
+    return (
+      <>
+        <style>{dynamicPageCss}</style>
+
+        <LandingPage
+          onDirectExport={handleLandingDirectExport}
+          onEditAndExport={handleLandingEditAndExport}
+        />
+
+        <ConversationPicker
+          isOpen={pickerOpen}
+          conversations={archive}
+          activeId={conversation.id}
+          imageCount={archiveImages}
+          onSelect={handlePickerSelect}
+          onClose={() => {
+            pendingPickerActionRef.current = null;
+            setPickerOpen(false);
+          }}
+        />
+
+        {toast && (
+          <div className="cp-no-print fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-[#1E293B] px-4 py-2 text-xs font-medium text-white shadow-lg">
+            {toast}
+          </div>
+        )}
+      </>
+    );
+  }
+
+  // ---------------- EDITOR VIEW ----------------
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-stone-100 text-stone-900">
+    <div className="flex h-screen flex-col overflow-hidden bg-[#F7F8FA] text-[#1E293B]">
       <style>{dynamicPageCss}</style>
 
-      {/* Top App Bar */}
-      <header className="cp-no-print z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-white px-4 py-2.5 shadow-2xs">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          {/* Brand mark */}
+      {/* Top App Bar (60:30:10 — #F7F8FA/white, #1E293B, #2563EB) */}
+      <header className="cp-no-print z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-4 py-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setView('landing')}
+            title="Back to home"
+            aria-label="Back to home"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E2E8F0] text-[#1E293B] transition hover:bg-[#F7F8FA]"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
           <div className="flex shrink-0 items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-xs">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1E293B] text-white">
               <FileText className="h-4 w-4" />
             </div>
-            <div className="hidden sm:block">
-              <span className="block text-sm font-bold leading-none tracking-tight text-stone-900">
-                ChatPress
-              </span>
-              <span className="block text-[10px] font-medium text-stone-400">ChatGPT Exporter</span>
-            </div>
+            <span className="hidden text-sm font-bold tracking-tight text-[#1E293B] sm:block">
+              Ai Chat Expoter
+            </span>
           </div>
 
-          <div className="h-6 w-px bg-stone-200" />
+          <div className="h-6 w-px bg-[#E2E8F0]" />
 
-          {/* Editable document title */}
           <input
             type="text"
             value={conversation.title}
             onChange={(e) => setConversation((prev) => ({ ...prev, title: e.target.value }))}
             aria-label="Conversation title"
-            placeholder="Conversation title…"
-            className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-semibold text-stone-800 outline-none transition hover:border-stone-200 hover:bg-stone-50 focus:border-emerald-400 focus:bg-white"
+            placeholder="Untitled conversation"
+            className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-semibold text-[#1E293B] outline-none transition hover:border-[#E2E8F0] hover:bg-[#F7F8FA] focus:border-[#2563EB] focus:bg-white"
           />
         </div>
 
-        {/* Actions */}
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:bg-stone-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E293B] transition hover:bg-[#F7F8FA]"
           >
-            <Upload className="h-3.5 w-3.5 text-emerald-600" />
+            <Upload className="h-3.5 w-3.5 text-[#64748B]" />
             <span>Import</span>
           </button>
 
@@ -271,18 +390,19 @@ export default function App() {
             type="button"
             onClick={() => void handleCopyMarkdown()}
             title="Copy as Markdown"
-            className="inline-flex items-center justify-center rounded-lg border border-stone-200 bg-stone-50 p-1.5 text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
+            aria-label="Copy as Markdown"
+            className="inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F7F8FA] p-1.5 text-[#1E293B] transition hover:border-[#CBD5E1]"
           >
-            {copiedMd ? <Check className="h-4 w-4 text-emerald-600" /> : <ClipboardCopy className="h-4 w-4" />}
+            {copiedMd ? <Check className="h-4 w-4 text-[#2563EB]" /> : <ClipboardCopy className="h-4 w-4" />}
           </button>
 
           <button
             type="button"
             onClick={handleExportMarkdown}
             title="Download Markdown (.md)"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 hover:text-stone-900"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F7F8FA] px-2.5 py-1.5 text-xs font-medium text-[#1E293B] transition hover:border-[#CBD5E1]"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3.5 w-3.5 text-[#64748B]" />
             <span className="hidden md:inline">.md</span>
           </button>
 
@@ -290,29 +410,31 @@ export default function App() {
             type="button"
             onClick={handleExportHtml}
             title="Download standalone HTML (.html)"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 hover:text-stone-900"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F7F8FA] px-2.5 py-1.5 text-xs font-medium text-[#1E293B] transition hover:border-[#CBD5E1]"
           >
-            <FileCode2 className="h-3.5 w-3.5" />
+            <FileCode2 className="h-3.5 w-3.5 text-[#64748B]" />
             <span className="hidden md:inline">.html</span>
           </button>
 
           <button
             type="button"
-            onClick={handleExportPdf}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+            disabled={exportingPdf}
+            onClick={() => void handleExportPdf()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1D4ED8] disabled:opacity-60"
           >
-            <Printer className="h-3.5 w-3.5" />
-            <span>Save PDF</span>
+            {exportingPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+            <span>{exportingPdf ? 'Downloading…' : 'Download PDF'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSettingsOpen((v) => !v)}
             title={settingsOpen ? 'Hide settings' : 'Show settings'}
+            aria-label={settingsOpen ? 'Hide settings' : 'Show settings'}
             className={`ml-0.5 rounded-lg border p-1.5 transition ${
               settingsOpen
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                ? 'border-[#1E293B] bg-[#1E293B] text-white'
+                : 'border-[#E2E8F0] bg-white text-[#1E293B] hover:bg-[#F7F8FA]'
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
@@ -322,29 +444,12 @@ export default function App() {
 
       {/* Main Content */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Document Preview & Print Host */}
+        {/* Neutral Document Preview & Print Host */}
         <main className="cp-print-host cp-scroll flex-1 overflow-y-auto px-4 py-7 sm:px-8">
           <div className={`mx-auto w-full ${sheetMaxWidth}`}>
-            {/* Subtle sample banner */}
-            {conversation.source === 'sample' && (
-              <div className="cp-no-print mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2 text-xs text-emerald-900">
-                <span>
-                  Viewing a <strong>sample conversation</strong> demonstrating tables, code highlighting, LaTeX math,
-                  and diagrams.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setImportOpen(true)}
-                  className="font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-900"
-                >
-                  Paste or upload your chat →
-                </button>
-              </div>
-            )}
-
-            {/* Printable Paper Sheet */}
+            {/* Pure Neutral Printable Paper Sheet (NO app UI color palette) */}
             <div
-              className="cp-sheet rounded-2xl border border-stone-200/90 px-8 py-10 shadow-sm sm:px-12 sm:py-12"
+              className="cp-sheet rounded-lg border border-[#E2E8F0] px-8 py-10 sm:px-12 sm:py-12"
               data-theme={options.theme}
               data-font={options.fontScale}
             >
@@ -363,16 +468,16 @@ export default function App() {
                     </p>
                   )}
                   <div
-                    className="mt-3 flex flex-wrap items-center gap-2.5 text-xs"
+                    className="mt-3 flex flex-wrap items-center gap-3 text-xs"
                     style={{ color: 'var(--sheet-muted)' }}
                   >
                     <span
-                      className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                      style={{ background: 'var(--sheet-accent-soft)', color: 'var(--sheet-accent)' }}
+                      className="rounded px-2 py-0.5 text-[11px] font-semibold"
+                      style={{ background: '#F3F4F6', color: '#111827' }}
                     >
                       ChatGPT
                     </span>
-                    {options.showModelBadge && conversation.model && <span>Model: {conversation.model}</span>}
+                    {options.showModelBadge && conversation.model && <span>{conversation.model}</span>}
                     {options.showTimestamps && conversation.createdAt && (
                       <span>{formatDate(conversation.createdAt)}</span>
                     )}
@@ -386,13 +491,10 @@ export default function App() {
               {/* Prompts Index (TOC) */}
               {options.showToc && tocEntries.length > 0 && (
                 <nav
-                  className="mb-7 rounded-xl border px-5 py-4"
+                  className="mb-7 rounded-md border px-5 py-4"
                   style={{ borderColor: 'var(--sheet-border)', background: 'var(--sheet-quote-bg)' }}
                 >
-                  <h2
-                    className="mb-2 text-[11px] font-bold uppercase tracking-wider"
-                    style={{ color: 'var(--sheet-muted)' }}
-                  >
+                  <h2 className="mb-2 text-xs font-semibold" style={{ color: 'var(--sheet-fg)' }}>
                     Prompts Index
                   </h2>
                   <ol className="list-decimal space-y-1 pl-5 text-sm">
@@ -414,11 +516,11 @@ export default function App() {
               {/* Messages */}
               {conversation.messages.length === 0 ? (
                 <div className="cp-no-print py-16 text-center">
-                  <p className="text-sm font-medium text-stone-500">No messages in this conversation yet.</p>
+                  <p className="text-sm font-medium text-[#64748B]">No messages in this conversation yet.</p>
                   <button
                     type="button"
                     onClick={() => setImportOpen(true)}
-                    className="mt-3 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                    className="mt-3 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8]"
                   >
                     Import a ChatGPT conversation
                   </button>
@@ -440,19 +542,13 @@ export default function App() {
 
               {/* Document Footer */}
               {options.showFooter && (
-                <footer
-                  className="mt-8 flex items-center justify-between gap-4 border-t pt-3.5 text-[11px]"
-                  style={{ borderColor: 'var(--sheet-border)', color: 'var(--sheet-muted)' }}
-                >
+                <footer className="cp-doc-footer mt-8 pt-3.5 text-[11px]">
                   <span className="truncate">{conversation.title}</span>
-                  <span className="shrink-0">Exported with ChatPress · {formatDate(Date.now())}</span>
+                  <span className="cp-doc-footer-brand">Developed by FerryPot Studio</span>
+                  <span className="text-right whitespace-nowrap">{formatDate(Date.now())}</span>
                 </footer>
               )}
             </div>
-
-            <p className="cp-no-print mt-4 text-center text-[11px] text-stone-400">
-              Hover any message to edit Markdown, reorder, flip role, or exclude it from your export.
-            </p>
           </div>
         </main>
 
@@ -460,10 +556,10 @@ export default function App() {
         {settingsOpen && (
           <>
             <div
-              className="cp-no-print fixed inset-0 z-20 bg-stone-950/30 lg:hidden"
+              className="cp-no-print fixed inset-0 z-20 bg-[#1E293B]/30 lg:hidden"
               onClick={() => setSettingsOpen(false)}
             />
-            <div className="cp-no-print fixed inset-y-0 right-0 z-30 w-80 max-w-full shadow-xl lg:static lg:shadow-none">
+            <div className="cp-no-print fixed inset-y-0 right-0 z-30 w-76 max-w-full shadow-xl lg:static lg:shadow-none">
               <SettingsPanel
                 conversation={conversation}
                 options={options}
@@ -486,10 +582,6 @@ export default function App() {
         onClose={() => setImportOpen(false)}
         onImportSingle={handleImportSingle}
         onImportMultiple={handleImportMultiple}
-        onLoadSample={() => {
-          setConversation(SAMPLE_CONVERSATION);
-          showToast('Loaded sample conversation');
-        }}
       />
 
       <ConversationPicker
@@ -497,16 +589,16 @@ export default function App() {
         conversations={archive}
         activeId={conversation.id}
         imageCount={archiveImages}
-        onSelect={(conv) => {
-          setConversation(conv);
-          showToast(`Opened "${conv.title}"`);
+        onSelect={handlePickerSelect}
+        onClose={() => {
+          pendingPickerActionRef.current = null;
+          setPickerOpen(false);
         }}
-        onClose={() => setPickerOpen(false)}
       />
 
       {/* Toast */}
       {toast && (
-        <div className="cp-no-print fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-stone-900 px-4 py-2 text-xs font-medium text-white shadow-lg">
+        <div className="cp-no-print fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-[#1E293B] px-4 py-2 text-xs font-medium text-white shadow-lg">
           {toast}
         </div>
       )}

@@ -28,7 +28,16 @@ export interface ChatMessage {
 export interface ChatConversation {
   id: string;
   title: string;
-  source: 'paste-html' | 'paste-text' | 'chatgpt-json' | 'chatgpt-zip' | 'file-html' | 'file-md' | 'sample';
+  source:
+    | 'share-link'
+    | 'paste-html'
+    | 'paste-text'
+    | 'chatgpt-json'
+    | 'chatgpt-zip'
+    | 'file-html'
+    | 'file-md'
+    | 'empty';
+  sourceUrl?: string;
   createdAt?: number;
   updatedAt?: number;
   model?: string;
